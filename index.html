@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#a8481a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="સંગત સાથી">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>html{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>સંગત સાથી</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600&family=Rasa:wght@700&display=swap">
+<style>
+/* Layout: upload, waveform timeline with beats and gaps, player, mixer, settings */
+:root{--bg:#f4f1ec;--fg:#241c16;--card:#fff;--line:#d9cfc3;--accent:#a8481a;--on:#fff;--gap:#e8b94a55;--pitch:#3a5a7a;--beat:#00000026;--sam:#a8481a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17120e;--fg:#f0e8df;--card:#241c16;--line:#4a3c30;--accent:#f2a56b;--on:#1c1008;--gap:#f2c65a44;--pitch:#8fb8e0;--beat:#ffffff26;--sam:#f2a56b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17120e;--fg:#f0e8df;--card:#241c16;--line:#4a3c30;--accent:#f2a56b;--on:#1c1008;--gap:#f2c65a44;--pitch:#8fb8e0;--beat:#ffffff26;--sam:#f2a56b;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 'Noto Sans Gujarati',sans-serif}
+main{box-sizing:border-box;max-width:680px;margin:auto;padding-block:16px;padding-inline:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+h1{font:700 1.8rem Rasa,serif;margin:0}h2{font:700 1.15rem Rasa,serif;margin:0}p{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input[type=number]{font:600 .92rem 'Noto Sans Gujarati',sans-serif;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;touch-action:manipulation}
+input[type=number]{width:5em;cursor:text}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent)}
+.go{background:var(--accent);color:var(--on);border-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+#bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--accent)}
+#vw{position:relative;height:150px;border-radius:6px;overflow:hidden;background:var(--bg)}
+#cv{width:100%;height:100%;display:block}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);left:0;pointer-events:none}
+.mix{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 10px;align-items:center}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.info b{color:var(--accent)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.grid2 label{display:grid;gap:4px;font-size:.85rem;align-content:start}.grid2 select,.grid2 input[type=number]{width:100%;box-sizing:border-box}
+#st{min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<header><h1>સંગત સાથી</h1><p>તમારું રેકોર્ડ કરેલું ગાયન મૂકો. એપ તબલા, હાર્મોનિયમ, મંજીરા અને તાનપુરા ઉમેરશે.</p></header>
+<div class="card"><label for="file">ગાયનની ઑડિયો ફાઇલ (ફોનનું રેકોર્ડિંગ ચાલશે)</label><input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg"><p id="st" aria-live="polite">ફાઇલ પસંદ કરો. શાંત જગ્યાએ, સંગીત વગર ગાયેલું સૌથી સારું ચાલે.</p><div id="bar"><i></i></div></div>
+<section id="app" hidden>
+<div class="card info" id="info"></div>
+<div class="card"><div id="vw"><canvas id="cv"></canvas><div id="ph"></div></div>
+<p><small><span class="sw" style="background:var(--pitch)"></span>ગાયનના સૂર &nbsp; <span class="sw" style="background:var(--gap)"></span>ગાયક ચૂપ (હાર્મોનિયમ વગાડશે) &nbsp; <span class="sw" style="background:var(--sam)"></span>સમ</small></p></div>
+<div class="row"><button id="play" class="go">▶ વગાડો</button><button id="rew">⏮</button><span id="tm">૦:૦૦</span></div>
+<input type="range" id="seek" min="0" max="1000" value="0" aria-label="સ્થાન">
+<div class="card"><h2>મિક્સર</h2><div class="mix" id="mix"></div><div class="mix"><label for="rv">ગુંજ (રિવર્બ)</label><input type="range" id="rv" min="0" max="100" value="22"></div></div>
+<div class="card"><h2>ગોઠવણ</h2>
+<div class="grid2">
+<label>તમારો સા<select id="sa"></select></label>
+<label>રાગ (હાર્મોનિયમ માટે)<select id="raag"></select></label>
+<label>તાલ<select id="taal"></select></label>
+<label>લય (બીટ/મિનિટ)<span class="row"><button id="half">½</button><input type="number" id="bpm" min="30" max="260"><button id="dbl">×૨</button></span></label>
+<label>સમ ખસેડો<span class="row"><button id="samL">◀ ૧ માત્રા</button><button id="samR">૧ માત્રા ▶</button></span></label>
+<label>સાથ આગળ-પાછળ <b id="offv">૦ ms</b><input type="range" id="off" min="-300" max="300" value="0" step="10"></label>
+</div>
+<label class="row"><input type="checkbox" id="follow" checked> ગાતી વખતે હાર્મોનિયમ ગાયકને અનુસરે</label>
+<label class="row"><input type="checkbox" id="fill" checked> ગાયક ચૂપ હોય ત્યાં હાર્મોનિયમ સૂર ભરે</label>
+<p id="busy" aria-live="polite"></p></div>
+<div class="row"><button id="exp">⬇ મિક્સ સેવ કરો</button></div>
+<p><small>એપ ગાયકના સૂર અને ધ્વનિના ધબકારા પરથી લય પકડે છે. મુક્ત આલાપમાં કે જ્યાં ધબકારા સ્પષ્ટ ન હોય ત્યાં લય ખોટો પકડાઈ શકે. તો લય, તાલ, "સમ" અને "સા" જાતે ગોઠવો. બધી પ્રક્રિયા તમારા ફોનમાં થાય છે, ઑડિયો ક્યાંય મોકલાતો નથી.</small></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const gu=n=>String(n).replace(/\d/g,d=>'૦૧૨૩૪૫૬૭૮૯'[d]);
+const mod=n=>((n%12)+12)%12;
+const KEYS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const F=s=>s.split(' ').map(Number);
+const R=[['ભૂપાલી','0 2 4 7 9 12','12 9 7 4 2 0','4 2 0 -3 0 2 4 7 4 9 7 4 2 0'],['યમન','0 2 4 6 7 9 11 12','12 11 9 7 6 4 2 0','-1 2 4 2 0 7 6 4 2 0'],['બિલાવલ','0 2 4 5 7 9 11 12','12 11 9 7 5 4 2 0','4 2 4 7 9 11 12'],['ખમાજ','0 4 5 7 9 11 12','12 10 9 7 5 4 2 0','10 9 5 7 9 5 4'],['કાફી','0 2 3 5 7 9 10 12','12 10 9 7 5 3 2 0','0 0 2 2 3 3 5 5 7'],['ભીમપલાસી','-2 0 3 5 7 10 12','12 10 9 7 5 3 2 0','-2 0 5 3 7 5 3 5 3 2 0'],['દેશ','0 2 5 7 11 12','12 10 9 7 5 4 2 4 0','2 5 7 10 9 7 9 7 5 4 2 4 0'],['દુર્ગા','0 2 5 7 9 12','12 9 7 5 2 0','7 9 5 2 -3 0'],['ભૈરવ','0 1 4 5 7 8 11 12','12 11 8 7 5 4 1 0','4 5 8 8 7 4 5 1 1 0'],['ભૈરવી','0 1 3 5 7 8 10 12','12 10 8 7 5 3 1 0','5 3 0 1 0 -4 -2 0'],['આસાવરી','0 2 5 7 8 12','12 10 8 7 5 3 2 0','2 5 7 10 8 7'],['તોડી','0 1 3 6 7 8 11 12','12 11 8 7 6 3 1 0','-4 -1 0 1 3 1 0'],['માલકૌંસ','0 3 5 8 10 12','12 10 8 5 3 0','-4 -2 0 5 3 5 3 0'],['હંસધ્વનિ','0 2 4 7 11 12','12 11 7 4 2 0','4 7 11 12 11 7 4 2 0']].map(r=>({n:r[0],a:F(r[1]),d:F(r[2]),p:F(r[3])}));
+R.forEach(r=>{r.set=new Set([...r.a,...r.d,...r.p].map(mod))});
+const TAALS=[['કહરવા','ધા ગે ના તિ|ન ક ધી ન'],['દાદરા','ધા ધી ના|ધા તિ ના'],['તીનતાલ','ધા ધિન ધિન ધા|ધા ધિન ધિન ધા|ધા તિન તિન તા|તા ધિન ધિન ધા'],['રૂપક','તી તી ના|ધી ના|ધી ના'],['ઝપતાલ','ધી ના|ધી ધી ના|તી ના|ધી ધી ના'],['એકતાલ','ધિન ધિન|ધા-ગે તિ-ર-કિ-ટ|તૂ ના|કત તા|ધા-ગે તિ-ર-કિ-ટ|ધી ના']].map(t=>({n:t[0],b:t[1].split('|').join(' ').split(' ')}));
+const BOL={'ધા':['ge','na'],'ધિન':['ge','tin'],'ધી':['ge','tin'],'ધિ':['ge','tin'],'ધૂ':['ge','tu'],'તા':['na'],'ના':['na'],'ન':['na'],'તિન':['tin'],'તી':['tin'],'તૂ':['tu'],'તિ':['tit'],'ટ':['tit'],'ર':['tit'],'ગે':['ge'],'કે':['ke'],'ક':['ke'],'કિ':['ke'],'કત':['ke']};
+const SR=22050,HOP=100,CAP=360;
+let X=null,xsr=0,A=null,S=null,bufs={},tok=0;
+const sel=(id,items,v)=>{const e=$(id);items.forEach((t,i)=>e.add(new Option(t,i)));if(v!==undefined)e.value=v};
+sel('sa',KEYS);sel('raag',['આપમેળે (અંદાજ)',...R.map(r=>r.n)].map(String),0);sel('taal',TAALS.map(t=>t.n),0);
+const MIX=[['voc','ગાયન (૩ ગણું સુધી)','var(--pitch)',1.3],['tab','તબલા (૩ ગણા સુધી)','#c0612b',.7],['harm','હાર્મોનિયમ','#7a4a9a',.55],['man','મંજીરા (૩ ગણા સુધી)','#b8923a',.5],['tan','તાનપુરા','#3d8a6a',.4]];
+$('mix').innerHTML=MIX.map(m=>`<label for="v_${m[0]}"><span class="sw" style="background:${m[2]}"></span>${m[1]}</label><input type="range" id="v_${m[0]}" min="0" max="${({voc:300,tab:300,man:300,harm:200})[m[0]]||100}" value="${m[3]*100}">`).join('');
+const status=(t,p)=>{$('st').textContent=t;if(p!==undefined)$('bar').firstElementChild.style.width=p+'%'};
+const tick=()=>new Promise(r=>setTimeout(r));
+// ===== વિશ્લેષણ =====
+function yin(x,s,n,sr,thr){const max=Math.floor(sr/70),min=Math.max(2,Math.floor(sr/900)),W=n-max,c=new Float32Array(max+1);c[0]=1;let sum=0;
+for(let t=1;t<=max;t++){let a=0;for(let i=0;i<W;i++){const q=x[s+i]-x[s+i+t];a+=q*q}sum+=a;c[t]=sum?a*t/sum:1}
+for(let t=min;t<max;t++)if(c[t]<thr){while(t+1<max&&c[t+1]<c[t])t++;const a=c[t-1],b=c[t],e=c[t+1],d=a-2*b+e;return sr/(t+(d?(a-e)/(2*d):0))}return 0}
+async function analyze(x,sr){
+const sr2=10000,rt=sr/sr2,n2=Math.floor(x.length/rt),y=new Float32Array(n2);
+for(let i=0;i<n2;i++){const a=Math.floor(i*rt),b=Math.max(a+1,Math.floor((i+1)*rt));let v=0;for(let j=a;j<b;j++)v+=x[j];y[i]=v/(b-a)}
+const hop=sr2/HOP,N=Math.floor(n2/hop),rms=new Float32Array(N),hf=new Float32Array(N);
+for(let f=0;f<N;f++){let e=0,h=0;for(let i=f*hop;i<(f+1)*hop;i++){e+=y[i]*y[i];const d=y[i]-(i?y[i-1]:0);h+=d*d}rms[f]=Math.sqrt(e/hop);hf[f]=h/hop}
+const srt=[...rms].sort((a,b)=>a-b),p95=srt[Math.floor(N*.95)]||.01,thr=Math.max(.003,p95*.12);
+const act=new Uint8Array(N),raw=new Uint8Array(N);for(let f=0;f<N;f++){act[f]=rms[f]>thr?1:0;raw[f]=act[f]}
+// ૪૦૦ ms થી ઓછા ખાલી અંતરને ભરો
+for(let f=0;f<N;){if(!act[f]){let g=f;while(g<N&&!act[g])g++;if(f>0&&g<N&&g-f<25)for(let q=f;q<g;q++)act[q]=1;f=g}else f++}
+const midi=new Float32Array(N),WIN=1024;
+for(let f=0;f<N;f+=2){const c=f*hop+(hop>>1),s=c-(WIN>>1);if(!rms[f]||rms[f]<thr||s<0||s+WIN>n2)continue;const fr=yin(y,s,WIN,sr2,.15);if(fr>70&&fr<900){const m=69+12*Math.log2(fr/440);midi[f]=m;if(f+1<N)midi[f+1]=m}
+if((f&63)===0){status('ગાયન સાંભળું છું...',Math.round(f/N*70));await tick()}}
+// એકલ ભૂલભર્યા કૂદકા (ઓક્ટેવ ભૂલ) કાઢો
+for(let f=2;f<N-2;f++){if(midi[f]&&midi[f-2]&&midi[f+2]&&Math.abs(midi[f]-midi[f-2])>5&&Math.abs(midi[f]-midi[f+2])>5)midi[f]=midi[f-2]}
+// ધબકારાનો પ્રવાહ
+const o=new Float32Array(N),le=i=>Math.log(1e-5+rms[i]*rms[i]),lh=i=>Math.log(1e-8+hf[i]);
+for(let i=1;i<N;i++){let v=Math.max(0,le(i)-le(i-1))+.7*Math.max(0,lh(i)-lh(i-1));if(midi[i]&&midi[i-1]&&Math.abs(midi[i]-midi[i-1])>.8)v+=1.2;o[i]=act[i]?v:0}
+const sm=new Float32Array(N);for(let i=0;i<N;i++){let a=0,c=0;for(let j=Math.max(0,i-1);j<=Math.min(N-1,i+1);j++){a+=o[j];c++}sm[i]=a/c}
+let sd=0,mn=0;for(const v of sm)mn+=v;mn/=N;for(const v of sm)sd+=(v-mn)**2;sd=Math.sqrt(sd/N)||1;
+const lm=new Float32Array(N);for(let i=0;i<N;i++){let a=0,c=0;for(let j=Math.max(0,i-50);j<=Math.min(N-1,i+50);j+=5){a+=sm[j];c++}lm[i]=Math.max(0,(sm[i]-a/c*.8)/sd)}
+status('ધબકારા શોધું છું...',80);await tick();
+return{N,rms,act,raw,midi,o:lm,dur:N/HOP}}
+function tempoOf(o){const N=o.length;let best=0,bl=67;const ac=[];
+for(let L=30;L<=150;L++){let s=0;for(let i=0;i+L<N;i++)s+=o[i]*o[i+L];s/=(N-L);const bpm=6000/L,pr=Math.exp(-.5*(Math.log2(bpm/90)/.9)**2);ac[L]=s*pr;if(ac[L]>best){best=ac[L];bl=L}}return 6000/bl}
+function trackBeats(o,P,tight){const n=o.length,sc=new Float64Array(n),pv=new Int32Array(n).fill(-1);
+for(let t=0;t<n;t++){let best=-1e9,bi=-1;const lo=Math.max(0,Math.round(t-2*P)),hi=Math.round(t-P/2);for(let p=lo;p<=hi;p++){const d=Math.log((t-p)/P),v=sc[p]-tight*d*d;if(v>best){best=v;bi=p}}
+if(bi>=0&&best>0){sc[t]=o[t]+best;pv[t]=bi}else sc[t]=o[t]}
+let e=Math.max(0,n-Math.round(2*P));for(let t=e;t<n;t++)if(sc[t]>sc[e])e=t;const b=[];for(let t=e;t>=0;t=pv[t])b.push(t);return b.reverse()}
+function beatTimes(P,dur){let b=trackBeats(A.o,P,50);if(b.length<4)b=[0,1,2,3].map(i=>Math.round(i*P));
+const sm=b.map((_,i)=>{let a=0,c=0;for(let j=Math.max(0,i-2);j<=Math.min(b.length-1,i+2);j++){a+=b[j];c++}return a/c/HOP});
+const d=[];for(let i=1;i<sm.length;i++)d.push(sm[i]-sm[i-1]);d.sort((a,b)=>a-b);const m=d[d.length>>1]||60/90;
+const out=[...sm];while(out[0]-m>=0)out.unshift(out[0]-m);while(out[out.length-1]+m<dur)out.push(out[out.length-1]+m);return out}
+function pcHist(){const h=new Array(12).fill(0);let n=0;const m=A.midi;for(let i=1;i<A.N;i++)if(m[i]&&m[i-1]&&Math.abs(m[i]-m[i-1])<.5){h[mod(Math.round(m[i]))]++;n++}return h.map(v=>v/(n||1))}
+function rank(h){const out=[];for(let sa=0;sa<12;sa++){const r=h.map((_,i)=>h[(i+sa)%12]);R.forEach((g,gi)=>{const sc=[...g.set].reduce((a,i)=>a+r[i],0),cov=[...g.set].filter(i=>r[i]>.025).length/g.set.size;out.push({sa,gi,s:sc-(1-sc)*.8-(1-cov)*.45+r[0]*.35+r[7]*.1})}) }return out.sort((a,b)=>b.s-a.s)}
+function tuning(){let sx=0,sy=0;const m=A.midi;for(let i=1;i<A.N;i++)if(m[i]&&m[i-1]&&Math.abs(m[i]-m[i-1])<.5){const a=2*Math.PI*(m[i]-Math.round(m[i]));sx+=Math.cos(a);sy+=Math.sin(a)}return Math.atan2(sy,sx)/(2*Math.PI)*100}
+function medMidi(){const v=[];for(let i=0;i<A.N;i++)if(A.midi[i])v.push(A.midi[i]);v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:60}
+// ===== સંશ્લેષણ =====
+async function render(len,fn){const oc=new OfflineAudioContext(1,Math.ceil(len*SR),SR);const out=oc.createGain();out.connect(oc.destination);fn(oc,out);const b=await oc.startRendering();const d=b.getChannelData(0);let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk>0)for(let i=0;i<d.length;i++)d[i]*=.7/pk;return b}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const noiseBuf=(oc,sec)=>{const b=oc.createBuffer(1,Math.ceil(oc.sampleRate*sec),oc.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b};
+function mkIR(c){const sr=c.sampleRate,n=Math.floor(sr*1.7),b=c.createBuffer(2,n,sr);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let lp=0;for(let i=0;i<n;i++){lp+=((Math.random()*2-1)-lp)*(.55-.4*i/n);d[i]=lp*Math.pow(1-i/n,3)*(i<sr*.01?i/(sr*.01):1)*2}}return b}
+function synth(oc,out,f0,fb){const nb=noiseBuf(oc,.5),vary=(x,p)=>x*(1+(Math.random()-.5)*p),env=(g,t,v,a,du)=>{g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+du)};
+const filt=(ty,f,q)=>{const b=oc.createBiquadFilter();b.type=ty;b.frequency.value=f;b.Q.value=q;return b};
+const noise=(t,ty,f,q,v,du,at=.001)=>{const s=oc.createBufferSource(),b=filt(ty,vary(f,.08),q),g=oc.createGain();s.buffer=nb;env(g,t,vary(v,.2),at,du);s.connect(b).connect(g).connect(out);s.start(t,Math.random()*.2);s.stop(t+du+.01)};
+// રણકતો સ્વર: ધીમે ધીમે ઓસરતો (τ સેકન્ડ), શરૂઆતમાં સહેજ ઊંચો
+const ring=(t,f,v,tau,bend=1.03,gl=null)=>{const o=oc.createOscillator(),g=oc.createGain();if(gl){o.frequency.setValueAtTime(f*gl[0],t);o.frequency.exponentialRampToValueAtTime(f*gl[1],t+.1);o.frequency.exponentialRampToValueAtTime(f*gl[2],t+tau*3)}else{o.frequency.setValueAtTime(f*bend,t);o.frequency.exponentialRampToValueAtTime(f,t+.03)}
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.003);g.gain.setTargetAtTime(0,t+.003,tau);o.connect(g).connect(out);o.start(t);o.stop(t+tau*7)};
+const day=(t,l,k)=>{const f=vary(f0,.003);for(const[n,v,tau]of l){ring(t,f*n,vary(v,.12)*k,tau);ring(t,f*n*1.0035,vary(v,.12)*k*.5,tau*.9)}};
+const na=(t,k=1)=>{noise(t,'bandpass',2600,1,.1*k,.02);noise(t,'bandpass',500,1.5,.1*k,.05);day(t,[[1,.22,1],[2,.5,.8],[3,.55,.7],[4,.16,.5],[5,.12,.4],[6.1,.05,.3]],k)};
+const tin=(t,k=1)=>{noise(t,'bandpass',2000,1,.07*k,.02);noise(t,'bandpass',420,1.5,.08*k,.06);day(t,[[1,.8,1.1],[2,.32,.8],[3,.13,.6],[4,.05,.4]],k)};
+const tu=(t)=>{noise(t,'bandpass',1500,1,.1,.02);ring(t,f0*.94,.85,1.3,1.02);ring(t,f0*.94*1.004,.42,1.1,1.02);ring(t,f0*1.88,.22,.8,1.02);ring(t,f0*2.82,.07,.5,1.02)};
+const tit=(t)=>{noise(t,'bandpass',2200,1.2,.3,.035);noise(t,'bandpass',800,2,.25,.05);ring(t,f0*2.9,.1,.02)};
+const ge=(t,k=1)=>{const f=vary(fb,.012);noise(t,'lowpass',200,.8,1.1*k,.16);noise(t,'bandpass',480,1,.12*k,.04);
+[[1,1.7,1.25],[2,.3,.8],[3.57,.36,.45],[6.6,.12,.25],[9.9,.06,.18]].forEach(([n,v,tau])=>{ring(t,f*n,vary(v,.1)*k,tau,1,[.86,1.13,1]);if(n===1)ring(t,f*1.004,vary(.7,.1)*k,tau*.9,1,[.86,1.13,1])})};
+const ke=(t)=>{noise(t,'bandpass',650,1.5,1,.06);noise(t,'bandpass',1500,1,.2,.025);ring(t,fb*1.15,.3,.05,.9)};
+return{na,tin,tu,tit,ge,ke}}
+const mod2=(a,n)=>((a%n)+n)%n;
+const toBuf=out=>{let pk=0;for(let i=0;i<out.length;i++)pk=Math.max(pk,Math.abs(out[i]));if(pk>0)for(let i=0;i<out.length;i++)out[i]*=.7/pk;const b=new AudioBuffer({length:out.length,sampleRate:SR,numberOfChannels:1});b.copyToChannel(out,0);return b};
+const addS=(out,s,t,g)=>{const i0=Math.round(t*SR);for(let j=0;j<s.length&&i0+j<out.length;j++)if(i0+j>=0)out[i0+j]+=s[j]*g};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+async function bank(f,fb){const names=['na','tin','tu','tit','ge','ke'],V=3,sp=5,oc=new OfflineAudioContext(1,Math.ceil(names.length*V*sp*SR)+SR,SR),out=oc.createGain();out.connect(oc.destination);const Y=synth(oc,out,f,fb);
+names.forEach((n,i)=>{for(let v=0;v<V;v++)Y[n]((i*V+v)*sp+.02,1)});const d=(await oc.startRendering()).getChannelData(0),B={};
+names.forEach((n,i)=>{B[n]=[];for(let v=0;v<V;v++){const st=Math.round((i*V+v)*sp*SR);{const x=d.slice(st,st+Math.round(4.2*SR)),F=Math.round(.5*SR);for(let j=0;j<F;j++)x[x.length-1-j]*=j/F;B[n].push(x)}}});return B}
+async function tablaStem(len,beats,taal,samOff,sMidi,tune,gaps){let f=hz(sMidi+tune/100);while(f>380)f/=2;while(f<190)f*=2;let fb=hz(sMidi+tune/100);while(fb>145)fb/=2;while(fb<96)fb*=2;const B=await bank(f,fb),out=new Float32Array(Math.ceil(len*SR)),T=TAALS[taal].b,N=T.length;
+const en=k=>(gaps||[]).some(g=>beats[k]>=g[0]-.02&&beats[k+1]<=g[1]+.02);
+for(let k=0;k<beats.length-1;k++){const pos=mod2(k-samOff,N),E=en(k),du=beats[k+1]-beats[k],sing=A.act[Math.min(A.N-1,Math.round(beats[k]*HOP))];
+let toks;if(!E)toks=[T[pos]];else if(pos===N-2)toks=['ધિન','ના','ધિન','ના'];else if(pos===N-1)toks=['તિ','ર','કિ','ટ'];else toks=[T[(2*pos)%N],T[(2*pos+1)%N]];
+toks=toks.flatMap(x=>x.split('-'));const dyn=(sing?.8:E?1.25:1.05)*(pos===0?1.15:1);
+toks.forEach((b,j)=>{const t=beats[k]+j*du/toks.length+(Math.random()-.5)*.008,a=BOL[b]||[];a.forEach(x=>addS(out,pick(B[x]),t,dyn*(.85+Math.random()*.3)*(a.length>1?(x==='ge'?.9:.75):1)))})}
+return toBuf(out)}
+let manB=null;
+async function manjiraStem(len,beats,taal,samOff,gaps){if(!manB){const kinds=[[.07,3],[.32,3],[.6,2]],tot=kinds.reduce((x,k)=>x+k[1]*(k[0]*8+.5),0),oc=new OfflineAudioContext(1,Math.ceil((tot+1)*SR),SR),out=oc.createGain();out.connect(oc.destination);const nb=noiseBuf(oc,1);
+const MP=[[1,1,1],[1.593,.95,.85],[2.136,.9,.75],[2.296,.85,.65],[2.653,.8,.6],[2.918,.75,.5],[3.5,.6,.42],[4.06,.5,.34],[4.23,.42,.3],[4.9,.32,.24]];
+const hit=(t,tau)=>{const f=1900+Math.random()*250,s=oc.createBufferSource(),hp=oc.createBiquadFilter(),g=oc.createGain();s.buffer=nb;hp.type='bandpass';hp.frequency.value=6200;hp.Q.value=.45;g.gain.setValueAtTime(1.1,t);g.gain.setTargetAtTime(0,t,.012+tau*.35);s.connect(hp).connect(g).connect(out);s.start(t,Math.random()*.5);s.stop(t+tau*3+.2);
+for(const[r,a,dm]of MP)for(const c of [1,1.007]){const o=oc.createOscillator(),q=oc.createGain(),ta=tau*dm;o.frequency.value=f*r*c*(1+(Math.random()-.5)*.004);q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(a*.3*(c===1?1:.8),t+.002);q.gain.setTargetAtTime(0,t+.002,ta);o.connect(q).connect(out);o.start(t);o.stop(t+ta*7+.05)}};
+let cur=.1;const pos=[];for(const[tau,n]of kinds){const arr=[],L=tau*8+.3;for(let i=0;i<n;i++){hit(cur,tau);arr.push([cur,Math.round(L*SR)]);cur+=L+.2}pos.push(arr)}
+const buf=(await oc.startRendering()).getChannelData(0);manB=pos.map(arr=>arr.map(([st,l])=>{const x=buf.slice(Math.round(st*SR),Math.round(st*SR)+l),F=Math.round(.12*SR);for(let j=0;j<F&&j<x.length;j++)x[x.length-1-j]*=j/F;return x}))}
+const N=TAALS[taal].b.length,out=new Float32Array(Math.ceil(len*SR)),mean=(beats[beats.length-1]-beats[0])/(beats.length-1);
+const en=k=>(gaps||[]).some(g=>beats[k]>=g[0]-.02&&beats[k+1]<=g[1]+.02);
+for(let k=0;k<beats.length-1;k++){const pos=mod2(k-samOff,N),sam=pos===0,E=en(k),j=(Math.random()-.5)*.008,du=beats[k+1]-beats[k];addS(out,sam?pick(manB[2]):pick(manB[1]),beats[k]+j,(sam?.95:.6)*(E?1.2:1)*(.85+Math.random()*.3));
+if(mean>.55||E)addS(out,pick(manB[E?1:0]),beats[k]+du/2+j,E?.55:.3);
+if(E&&pos>=N-2){addS(out,pick(manB[0]),beats[k]+du/4+j,.4);addS(out,pick(manB[0]),beats[k]+du*.75+j,.4)}}
+return toBuf(out)}
+async function tanpuraStem(len,sMidi,tune,raga){let T=sMidi-12;while(T<43)T+=12;const a=raga&&!raga.set.has(7)&&raga.set.has(5)?5:7,gap=.95,cyc=gap*4;
+const buf=await render(cyc*5,(oc,out)=>{const seq=[T+a-12,T,T,T-12];let i=0;const lp=oc.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;lp.Q.value=.4;const bus=oc.createGain();bus.gain.value=.12;bus.connect(lp).connect(out);
+for(let t=0;t<cyc*5;t+=gap,i++){const f=hz(seq[i%4]+tune/100+(Math.random()-.5)*.02);
+for(let h=1;h<=16&&f*h<7000;h++){const tp=.05+h*.05,amp=1/Math.pow(h,.95)*(h<=3?1.3:1);
+for(const c of [1,1.0012]){const o=oc.createOscillator(),g=oc.createGain();o.frequency.value=f*h*c*(1+h*h*.00003);
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp*(c===1?1:.5),t+Math.max(.03,tp));g.gain.setTargetAtTime(0,t+tp,1.7+.18*h);o.connect(g).connect(bus);o.start(t);o.stop(t+6.5)}}}}),d=buf.getChannelData(0),L=Math.round(cyc*SR),sl=[d.slice(3*L,4*L),d.slice(4*L,5*L-1)],out=new Float32Array(Math.ceil(len*SR));
+for(let c=0;c*L<out.length;c++){const x=sl[c%2];for(let j=0;j<x.length&&c*L+j<out.length;j++)out[c*L+j]+=x[j]}
+return toBuf(out)}
+// રાગ પ્રમાણે વહેતો લહેરો
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function lehra(raga,i0,i1,N,samOff,fl,seed){const rnd=rng(seed),L=[];for(let n=fl?-2:-5;n<=16;n++)if(raga.set.has(mod(n)))L.push(n);const out=[];if(i1-i0<1)return out;
+const near=(n,sa)=>{let b=0,bd=1e9;L.forEach((v,i)=>{if(sa&&mod(v)!==0)return;const d=Math.abs(v-n);if(d<bd){bd=d;b=i}});return b};let idx=near(fl?7:4);
+for(let s=i0;s<i1;){const k=s>>1,half=s&1,pos=mod2(k-samOff,N),rem=i1-s;let d;
+if(!fl&&N>=4&&pos===N-2&&half===0&&rem>=4){const sa=near(L[idx],true),end=Math.max(0,Math.min(L.length-1,sa+(rnd()<.5?-1:1))),amp=3+Math.floor(rnd()*3);
+for(let i=0;i<12;i++){const x=Math.max(0,Math.min(L.length-1,end+Math.round(amp*Math.sin(Math.PI*(i+1)/12))));out.push({a:s+i/3,b:s+(i+1)/3,n:L[x],t:1})}idx=end;s+=4;continue}
+if(pos===0&&half===0){idx=near(L[idx],true);d=fl?4:2}
+else{let dir,step;if(pos>=N-2){const sa=near(L[idx],true),t=Math.max(0,Math.min(L.length-1,sa+(pos===N-1?(rnd()<.5?-1:1):(rnd()<.5?-2:2))));dir=Math.sign(t-idx)||(rnd()<.5?1:-1);step=t===idx?1:Math.abs(t-idx)>2&&rnd()<.6?2:1}
+else{dir=fl?((pos/N<.5)===(rnd()<.72)?1:-1):(rnd()<.5?1:-1);step=[0,1,1,1,2,2,3][Math.floor(rnd()*7)];if(!step&&rnd()<.5)step=1}
+idx=Math.max(0,Math.min(L.length-1,idx+dir*step));if(idx<=1)idx+=2;if(idx>=L.length-2)idx-=2;
+d=fl?[2,2,3,4][Math.floor(rnd()*4)]:(half===1?1:(rnd()<.3?2:1))}
+d=Math.max(1,Math.min(d,rem));out.push({a:s,b:s+d,n:L[idx]});s+=d}
+return out}
+function harmNotes(beats,raga,sMidi,follow,fill,flute,N,samOff){const slots=[];for(let k=0;k<beats.length-1;k++){const a=beats[k],b=beats[k+1],m=(a+b)/2;slots.push([a,m],[m,b])}
+const sT=x=>{const i=Math.min(slots.length-1,Math.floor(x));return slots[i][0]+(x-i)*(slots[i][1]-slots[i][0])};
+const info=slots.map(([a,b])=>{const f0=Math.floor(a*HOP),f1=Math.max(f0+1,Math.floor(b*HOP));let act=0,v=[];for(let i=f0;i<f1&&i<A.N;i++){act+=A.act[i];if(A.midi[i])v.push(A.midi[i])}const n=Math.max(1,Math.min(f1,A.N)-f0);v.sort((x,y)=>x-y);return{sing:act/n>=.35,m:v.length>=3?v[v.length>>1]:null}});
+let hSa=sMidi;while(hSa<58)hSa+=12;while(hSa>=70)hSa-=12;const sh=hSa-sMidi;
+const q=m=>{const r=m-sMidi;let best=0,bd=1e9;for(let n=-12;n<=24;n++)if(raga.set.has(mod(n))&&Math.abs(r-n)<bd){bd=Math.abs(r-n);best=n}return best};
+const notes=[];let last=null;
+for(let i=0;i<slots.length;){if(info[i].sing){if(info[i].m!==null)last=q(info[i].m);if(follow&&last!==null){let j=i+1;while(j<slots.length&&info[j].sing&&(info[j].m===null||q(info[j].m)===last))j++;notes.push({t0:slots[i][0],t1:slots[j-1][1],n:last+sh,l:.09});i=j}else i++}
+else{let j=i;while(j<slots.length&&!info[j].sing)j++;const cnt=j-i;
+if(fill&&cnt>=4){for(const x of lehra(raga,i+1,j-1,N,samOff,false,1000+i))notes.push({t0:sT(x.a),t1:sT(x.b)-(x.t?.01:0),n:x.n+sh,l:x.t?.2:.19});
+if(j-1>i+1){notes.push({t0:slots[i+1][0],t1:slots[j-1][1],n:sh-12,l:.06},{t0:slots[i+1][0],t1:slots[j-1][1],n:sh-5,l:.04})}}
+else if(follow&&last!==null&&notes.length&&cnt<=3){notes[notes.length-1].t1=slots[j-1][0]+(slots[j-1][1]-slots[j-1][0])*.5}
+i=j}}
+const gaps=[];for(let i=0;i<slots.length;){if(!info[i].sing){let j=i;while(j<slots.length&&!info[j].sing)j++;if(j-i>=4)gaps.push([slots[i][0],slots[j-1][1]]);i=j}else i++}
+return{notes,flute:[],gaps,hSa}}
+function harmStem(len,notes,sMidi,tune){return render(len,(oc,out)=>{const N=40,im=Float32Array.from({length:N},(_,h)=>h?(1/Math.pow(h,.9))*(h%2?1:.8)*(h>=4&&h<=9?1.5:1):0),w=oc.createPeriodicWave(new Float32Array(N),im);
+const sh=oc.createWaveShaper(),cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;cv[i]=Math.tanh(2.2*x)}sh.curve=cv;
+const b1=oc.createBiquadFilter(),b2=oc.createBiquadFilter(),lp=oc.createBiquadFilter();b1.type='peaking';b1.frequency.value=650;b1.gain.value=4;b1.Q.value=1;b2.type='peaking';b2.frequency.value=1800;b2.gain.value=3;b2.Q.value=1.2;lp.type='lowpass';lp.frequency.value=5200;
+const bus=oc.createGain();bus.connect(sh).connect(b1).connect(b2).connect(lp).connect(out);
+for(const nt of notes){const m=sMidi+nt.n+tune/100,t0=nt.t0,t1=Math.max(nt.t1,t0+.12),g=oc.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(nt.l,t0+.05);g.gain.setValueAtTime(nt.l,Math.max(t0+.05,t1-.02));g.gain.linearRampToValueAtTime(0,t1+.14);g.connect(bus);
+[[0,1],[6,.85],[-1200,.22]].forEach(([c,v])=>{const o=oc.createOscillator(),a=oc.createGain();o.setPeriodicWave(w);o.frequency.value=hz(m);o.detune.setValueAtTime(c-15,t0);o.detune.linearRampToValueAtTime(c,t0+.06);o.detune.setValueAtTime(c,t1);o.detune.linearRampToValueAtTime(c-12,t1+.14);a.gain.value=v;o.connect(a).connect(g);o.start(t0);o.stop(t1+.2)})}})}
+// તાલ અને સમ ઓળખ
+function beatFeatures(beats){const K=beats.length-1,s=new Float32Array(K),p=new Int8Array(K).fill(-1),pre=new Float32Array(K),ld=new Float32Array(K);
+for(let k=0;k<K;k++){const f=Math.round(beats[k]*HOP);let m=0;for(let j=Math.max(0,f-4);j<=Math.min(A.N-1,f+4);j++)m=Math.max(m,A.o[j]);s[k]=m;
+const f1=Math.min(A.N,Math.round(beats[k+1]*HOP)),v=[];for(let i=f;i<f1;i++)if(A.midi[i])v.push(A.midi[i]);if(v.length>=3){v.sort((a,b)=>a-b);p[k]=mod(Math.round(v[v.length>>1]-S.sMidi))}
+let u=0,c=0;for(let i=Math.max(0,f-30);i<f;i++){u+=A.raw[i]?0:1;c++}pre[k]=c?u/c:0;let l=0,n=0;for(let i=f;i<f1;i++){l+=A.rms[i];n++}ld[k]=n?l/n:0}return{K,s,p,pre,ld}}
+const zsc=a=>{let m=0;for(const v of a)m+=v;m/=a.length;let sd=0;for(const v of a)sd+=(v-m)**2;sd=Math.sqrt(sd/a.length)||1;return Array.from(a,v=>(v-m)/sd)};
+function detectTaal(beats){const F=beatFeatures(beats),{K,s,p}=F,maxL=Math.min(48,K-8);if(maxL<12)return{taal:0,scores:[],auto:false};
+const zsig=zsc(s),ro=[],mp=[];for(let L=2;L<=maxL;L++){let a=0,n=K-L,e=0,c=0;for(let k=0;k<n;k++){a+=zsig[k]*zsig[k+L];if(p[k]>=0&&p[k+L]>=0){c++;if(p[k]===p[k+L])e++}}ro[L]=a/n;mp[L]=c>8?e/c:0}
+const norm=arr=>{const v=[];for(let L=4;L<=maxL;L++)v.push(arr[L]);let m=0;v.forEach(x=>m+=x);m/=v.length;let sd=0;v.forEach(x=>sd+=(x-m)**2);sd=Math.sqrt(sd/v.length)||1;return arr.map(x=>(x-m)/sd)};
+const zo=norm(ro),zp=norm(mp),z=L=>zo[L]+zp[L],out=[];
+TAALS.forEach((t,i)=>{const N=t.b.length;if(K<2*N+6||N>maxL)return;let sc=0;[1,.5,.25].forEach((w,j)=>{const L=N*(j+1);if(L<=maxL)sc+=w*z(L)});out.push({i,sc})});
+out.sort((a,b)=>b.sc-a.sc);let best=out.length?out[0]:null;if(best){const bn=TAALS[best.i].b.length,sm=out.filter(o=>bn%TAALS[o.i].b.length===0&&o.i!==best.i&&o.sc>=.8*best.sc).sort((x,y)=>TAALS[x.i].b.length-TAALS[y.i].b.length)[0];if(sm)best=sm}return{taal:best?best.i:0,scores:out,auto:out.length>0}}
+function samPhase(beats,N){const F=beatFeatures(beats),zs=zsc(F.s),zl=zsc(F.ld),sc=new Array(N).fill(0),cn=new Array(N).fill(0);for(let k=0;k<F.K;k++){const q=k%N;sc[q]+=zs[k]+3*F.pre[k]+.8*zl[k]+(F.p[k]===0?.7:0);cn[q]++}let b=0,bv=-1e9;sc.forEach((v,i)=>{const m=cn[i]?v/cn[i]:-1e9;if(m>bv){bv=m;b=i}});return b}
+// ===== નિયંત્રણ =====
+async function build(parts){const my=++tok;stopPlay();$('busy').textContent='સાથ બની રહ્યો છે...';
+try{const dur=A.dur,sMidi=S.sMidi,tune=S.tune,raga=R[S.gi];
+if(parts.has('beats')){S.beats=beatTimes(6000/S.bpm,dur);if(S.autoTaal){const d=detectTaal(S.beats);S.taal=d.taal;S.det=d;$('taal').value=S.taal;S.samAdj=0}}
+if(parts.has('beats')||parts.has('taal'))S.sam0=samPhase(S.beats,TAALS[S.taal].b.length);
+S.samOff=S.sam0+S.samAdj;
+if(parts.has('harm')){const h=harmNotes(S.beats,raga,sMidi,$('follow').checked,$('fill').checked,false,TAALS[S.taal].b.length,S.samOff);S.gaps=h.gaps;bufs.harm=await harmStem(dur+1,h.notes,sMidi,tune);if(my!==tok)return;}
+if(parts.has('tab')){bufs.tab=await tablaStem(dur+1,S.beats,S.taal,S.samOff,sMidi,tune,S.gaps);if(my!==tok)return}
+if(parts.has('man')){bufs.man=await manjiraStem(dur+1,S.beats,S.taal,S.samOff,S.gaps);if(my!==tok)return}
+if(parts.has('tan')){bufs.tan=await tanpuraStem(dur+1,sMidi,tune,raga);if(my!==tok)return}
+$('busy').textContent='';draw();showInfo()}catch(e){$('busy').textContent='સાથ બનાવવામાં ભૂલ આવી. બીજી ફાઇલ અજમાવો.';console.error(e)}}
+function showInfo(){const r=R[S.gi],bs=S.beats,t=TAALS[S.taal];$('info').innerHTML=`<div>ગાયનનો સા: <b>${KEYS[S.sa]}</b> · રાગ: <b>${r.n}</b> · લય: <b>${gu(Math.round(S.bpm))}</b> બીટ/મિનિટ</div><div>તાલ: <b>${t.n} (${gu(t.b.length)} માત્રા)</b> ${S.autoTaal?'· આપમેળે ઓળખ્યો (અંદાજ)':'· તમે પસંદ કર્યો'}</div><div>${gu(bs.length)} ધબકારા ગાયક પ્રમાણે બંધાયા · ચૂપ ભાગ: ${gu(S.gaps.length)}</div>`}
+function color(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function draw(){const cv=$('cv'),w=cv.clientWidth,h=cv.clientHeight,dp=devicePixelRatio||1;cv.width=w*dp;cv.height=h*dp;const c=cv.getContext('2d');c.scale(dp,dp);const dur=A.dur,X=t=>t/dur*w;
+c.fillStyle=color('--gap');for(const[a,b]of S.gaps||[])c.fillRect(X(a),0,Math.max(1,X(b)-X(a)),h);
+const N=TAALS[S.taal].b.length;S.beats.forEach((t,k)=>{const sam=mod2(k-S.samOff,N)===0;if(!sam&&w/S.beats.length<3)return;c.fillStyle=color(sam?'--sam':'--beat');c.fillRect(X(t),0,sam?1.5:1,h)});
+const v=[];for(let i=0;i<A.N;i+=3)if(A.midi[i])v.push(A.midi[i]);v.sort((a,b)=>a-b);const lo=(v[Math.floor(v.length*.03)]||50)-2,hi=(v[Math.floor(v.length*.97)]||70)+2;
+c.fillStyle=color('--pitch');for(let i=0;i<A.N;i+=2)if(A.midi[i]){c.fillRect(X(i/HOP),h-6-(A.midi[i]-lo)/(hi-lo)*(h-12),2,2)}}
+// ===== વગાડવું =====
+let pc=null,gains={},srcs=[],t0=0,p0=0,playing=false,raf=0,pos=0;
+let wet=null;
+function ctxP(){if(!pc){pc=new (window.AudioContext||window.webkitAudioContext)();const comp=pc.createDynamicsCompressor();comp.threshold.value=-9;comp.knee.value=12;comp.ratio.value=6;comp.attack.value=.004;comp.release.value=.25;comp.connect(pc.destination);const cv=pc.createConvolver();cv.buffer=mkIR(pc);wet=pc.createGain();wet.gain.value=$('rv').value/100;cv.connect(wet).connect(comp);for(const m of MIX){const g=pc.createGain();g.gain.value=$('v_'+m[0]).value/100;g.connect(comp);if(m[0]!=='voc')g.connect(cv);gains[m[0]]=g}}return pc}
+function stopPlay(){if(playing){pos=curPos()}playing=false;srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];cancelAnimationFrame(raf);$('play').textContent='▶ વગાડો'}
+const off=()=>+$('off').value/1000;
+function curPos(){return Math.min(A.dur,p0+(pc.currentTime-t0))}
+function startPlay(){ctxP();pc.resume();stopPlay();if(pos>=A.dur-.2)pos=0;t0=pc.currentTime+.06;p0=pos;
+for(const m of MIX){const b=bufs[m[0]];if(!b)continue;const s=pc.createBufferSource();s.buffer=b;s.connect(gains[m[0]]);const o=m[0]==='voc'?0:off(),p=pos-o;if(p>=0)s.start(t0,p);else s.start(t0-p,0);srcs.push(s)}
+playing=true;$('play').textContent='❚❚ રોકો';const loop=()=>{if(!playing)return;const p=curPos();ui(p);if(p>=A.dur){stopPlay();pos=0;ui(0);return}raf=requestAnimationFrame(loop)};loop()}
+function ui(p){const m=Math.floor(p/60);$('tm').textContent=gu(m)+':'+gu(String(Math.floor(p%60)).padStart(2,'0'));$('seek').value=p/A.dur*1000;$('ph').style.left=p/A.dur*100+'%'}
+$('play').onclick=()=>playing?stopPlay():startPlay();
+$('rew').onclick=()=>{const w=playing;stopPlay();pos=0;ui(0);if(w)startPlay()};
+$('seek').oninput=()=>{const w=playing;stopPlay();pos=$('seek').value/1000*A.dur;ui(pos);if(w)startPlay()};
+for(const m of MIX)$('v_'+m[0]).oninput=e=>{if(gains[m[0]])gains[m[0]].gain.value=e.target.value/100};
+$('rv').oninput=e=>{if(wet)wet.gain.value=e.target.value/100};
+$('off').oninput=()=>{$('offv').textContent=gu($('off').value)+' ms';if(playing){startPlay()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlay()});
+// ફેરફારો
+const change=parts=>build(new Set(parts));
+$('sa').onchange=()=>{S.sa=+$('sa').value;S.sMidi=saMidi(S.sa);change(['harm','tab','tan'])};
+$('raag').onchange=()=>{if($('raag').value==='0'){S.gi=S.autoGi}else S.gi=+$('raag').value-1;change(['harm','tan'])};
+$('taal').onchange=()=>{S.taal=+$('taal').value;S.autoTaal=false;S.samAdj=0;change(['taal','tab','man','harm'])};
+const setBpm=v=>{S.bpm=Math.max(30,Math.min(260,v));$('bpm').value=Math.round(S.bpm);change(['beats','tab','man','harm'])};
+$('half').onclick=()=>setBpm(S.bpm/2);$('dbl').onclick=()=>setBpm(S.bpm*2);$('bpm').onchange=()=>setBpm(+$('bpm').value||S.bpm);
+$('samL').onclick=()=>{S.samAdj--;change(['tab','man','harm'])};$('samR').onclick=()=>{S.samAdj++;change(['tab','man','harm'])};
+$('follow').onchange=$('fill').onchange=()=>change(['harm']);
+addEventListener('resize',()=>{if(S)draw()});
+function saMidi(pc){const M=medMidi();return Math.round(M-mod2(M-pc,12))}
+// ===== ફાઇલ =====
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;stopPlay();$('app').hidden=true;++tok;pos=0;
+try{status('ફાઇલ ખોલું છું...',3);await tick();const dc=new (window.AudioContext||window.webkitAudioContext)(),b=await dc.decodeAudioData(await f.arrayBuffer());dc.close();
+const ch=b.numberOfChannels,len=Math.min(b.length,Math.floor(CAP*b.sampleRate)),x=new Float32Array(len);for(let c=0;c<ch;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)x[i]+=d[i]/ch}
+X=x;xsr=b.sampleRate;if(b.length>len)status('ફાઇલ લાંબી છે, પહેલી ૬ મિનિટ લીધી છે.');
+A=await analyze(X,xsr);
+if(A.dur<4||A.act.reduce((a,b)=>a+b,0)<100){status('ગાયન બરાબર સંભળાયું નહીં. વધુ મોટેથી અને નજીકથી રેકોર્ડ કરેલી ફાઇલ અજમાવો.',0);return}
+const bpm=tempoOf(A.o),h=pcHist(),rk=rank(h)[0];
+S={bpm,sa:rk.sa,gi:rk.gi,autoGi:rk.gi,taal:0,autoTaal:true,samAdj:0,tune:tuning(),beats:[],gaps:[]};S.sMidi=saMidi(S.sa);
+$('sa').value=S.sa;$('raag').value=0;$('taal').value=0;$('bpm').value=Math.round(bpm);$('off').value=0;$('offv').textContent='૦ ms';
+{const v=new Float32Array(X.length);let pk=0;for(const q of X)pk=Math.max(pk,Math.abs(q));for(let i=0;i<v.length;i++)v[i]=X[i]*.8/(pk||1);const vb=new AudioBuffer({length:v.length,sampleRate:xsr,numberOfChannels:1});vb.copyToChannel(v,0);bufs.voc=vb}
+$('app').hidden=false;status('સાથ બનાવું છું...',90);
+await build(new Set(['beats','harm','tab','man','tan']));status('તૈયાર! ▶ દબાવો. લય કે સા ખોટા લાગે તો નીચે બદલો.',100);ui(0)}
+catch(err){console.error(err);status('આ ફાઇલ ખૂલી નહીં. MP3, M4A કે WAV ફાઇલ અજમાવો.',0)}e.target.value=''};
+// ===== સેવ =====
+function wav(d,sr){const n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);return b}
+function mp3(d,sr){const e=new lamejs.Mp3Encoder(1,sr,128),i16=Int16Array.from(d,x=>Math.max(-1,Math.min(1,x))*32767),out=[];for(let i=0;i<i16.length;i+=1152){const c=e.encodeBuffer(i16.subarray(i,i+1152));if(c.length)out.push(c)}const f=e.flush();if(f.length)out.push(f);return new Blob(out,{type:'audio/mpeg'})}
+$('exp').onclick=async()=>{stopPlay();$('busy').textContent='મિક્સ તૈયાર કરું છું...';await tick();
+try{const OR=44100,oc=new OfflineAudioContext(1,Math.ceil(A.dur*OR),OR),cvx=oc.createConvolver(),wgx=oc.createGain();cvx.buffer=mkIR(oc);wgx.gain.value=$('rv').value/100;cvx.connect(wgx).connect(oc.destination);for(const m of MIX){const b=bufs[m[0]];if(!b)continue;const s=oc.createBufferSource(),g=oc.createGain();s.buffer=b;g.gain.value=$('v_'+m[0]).value/100;s.connect(g).connect(oc.destination);if(m[0]!=='voc')g.connect(cvx);const o=m[0]==='voc'?0:off();if(o>=0)s.start(o);else s.start(0,-o)}
+const r=(await oc.startRendering()).getChannelData(0);let pk=0;for(const q of r)pk=Math.max(pk,Math.abs(q));const k=pk>.95?.95/pk:1,d=r.map(q=>q*k);
+let blob,name;if(window.lamejs){blob=mp3(d,OR);name='sangat-mix.mp3'}else{blob=new Blob([wav(d,OR)],{type:'audio/wav'});name='sangat-mix.wav'}
+let done=false;try{const dl=window.claude?.use?await window.claude.use('downloads'):null;if(dl&&name.endsWith('.mp3')){await dl.save({filename:name,data:blob});done=true}}catch(e){if(e&&e.code==='declined'){$('busy').textContent='';return}}
+if(!done){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}
+$('busy').textContent=done?'સેવ થયું.':'ફાઇલ સેવ કરવા માટે મોકલી છે. ન સેવ થાય તો આ એપ ડાઉનલોડ કરેલી ફાઇલ તરીકે ખોલો.'}catch(e){console.error(e);$('busy').textContent='સેવ કરવામાં ભૂલ આવી.'}};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>

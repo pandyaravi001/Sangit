@@ -1,0 +1,16 @@
+{
+  "name": "સંગત સાથી",
+  "short_name": "સંગત સાથી",
+  "description": "ગાયન પ્રમાણે તબલા, હાર્મોનિયમ, બાંસુરી, મંજીરા અને તાનપુરાનો સાથ",
+  "lang": "gu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1a140e",
+  "theme_color": "#a8481a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
